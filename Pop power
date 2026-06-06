@@ -1,0 +1,117 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local pg = player:WaitForChild("PlayerGui")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "SimpleGUI"
+gui.ResetOnSpawn = false
+gui.Parent = pg
+
+-- Frame หลัก
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0,180,0,140)
+frame.Position = UDim2.new(0,20,0.4,0)
+frame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+frame.BorderSizePixel = 1
+frame.Parent = gui
+
+-- แถบหัว
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1,0,0,25)
+top.BackgroundColor3 = Color3.fromRGB(25,25,25)
+top.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0.4,0,1,0)
+title.BackgroundTransparency = 1
+title.Text = "MENU"
+title.TextColor3 = Color3.new(1,1,1)
+title.Parent = top
+
+-- ปุ่ม ย่อ / ปิด / ลบ
+local mini = Instance.new("TextButton", top); mini.Size = UDim2.new(0,25,1,0); mini.Position = UDim2.new(1,-75,0,0); mini.Text = "_"
+local hide = Instance.new("TextButton", top); hide.Size = UDim2.new(0,25,1,0); hide.Position = UDim2.new(1,-50,0,0); hide.Text = "X"
+local destroy = Instance.new("TextButton", top); destroy.Size = UDim2.new(0,25,1,0); destroy.Position = UDim2.new(1,-25,0,0); destroy.Text = "D"
+
+-- ส่วนเนื้อหา
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1,0,1,-25)
+content.Position = UDim2.new(0,0,0,25)
+content.BackgroundTransparency = 1
+content.Parent = frame
+
+-- --- พลังงาน ---
+local shakeConn, trailObj
+local states = {false, false, false}
+
+local function applyPower(num, state)
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChild("Humanoid")
+    
+    if num == 1 then -- สั่นซ้ายขวา
+        if state then
+            local start = time()
+            shakeConn = RunService.RenderStepped:Connect(function()
+                root.CFrame = root.CFrame * CFrame.new(math.sin((time() - start) * 10000) * 0.3, 0, 0)
+            end)
+        else
+            if shakeConn then shakeConn:Disconnect() end
+        end
+    elseif num == 2 then -- วิ่งเร็ว + สายฟ้า
+        if state then
+            hum.WalkSpeed = 100
+            trailObj = Instance.new("Trail", root)
+            local a0 = Instance.new("Attachment", root); a0.Position = Vector3.new(0,-2,0)
+            local a1 = Instance.new("Attachment", root); a1.Position = Vector3.new(0,2,0)
+            trailObj.Attachment0 = a0; trailObj.Attachment1 = a1
+            trailObj.Color = ColorSequence.new(Color3.fromRGB(255, 255, 0))
+        else
+            hum.WalkSpeed = 16
+            if trailObj then trailObj:Destroy() end
+        end
+    elseif num == 3 then -- พุ่งชน Damage 500
+        if state then
+            root.Touched:Connect(function(hit)
+                if states[3] and hit.Parent:FindFirstChild("Humanoid") and hit.Parent ~= char then
+                    hit.Parent.Humanoid:TakeDamage(500)
+                end
+            end)
+        end
+    end
+end
+
+-- สร้างปุ่มแบบเก่าแต่ใส่พลัง
+for i = 1, 3 do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,140,0,25)
+    btn.Position = UDim2.new(0,20,0, (i-1)*35 + 10)
+    btn.BackgroundColor3 = Color3.fromRGB(100,100,100)
+    btn.Text = "Power " .. i
+    btn.Parent = content
+    btn.MouseButton1Click:Connect(function()
+        states[i] = not states[i]
+        btn.BackgroundColor3 = states[i] and Color3.fromRGB(0,170,0) or Color3.fromRGB(100,100,100)
+        applyPower(i, states[i])
+    end)
+end
+
+-- ระบบย่อ/ปิด/ลบ/ลาก ของเดิมของคุณ
+mini.MouseButton1Click:Connect(function() content.Visible = not content.Visible; frame.Size = UDim2.new(0,180,0, content.Visible and 140 or 25) end)
+hide.MouseButton1Click:Connect(function() content.Visible = not content.Visible; hide.Text = content.Visible and "X" or "O" end)
+destroy.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+local dragging, dragStart, startPos
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true; dragStart = input.Position; startPos = frame.Position end
+end)
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UIS.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
