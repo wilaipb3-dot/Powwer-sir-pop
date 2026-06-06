@@ -1,0 +1,123 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local pg = player:WaitForChild("PlayerGui")
+
+-- สร้าง GUI (เหมือนเดิม)
+local gui = Instance.new("ScreenGui")
+gui.Name = "SimpleGUI"
+gui.ResetOnSpawn = false
+gui.Parent = pg
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 180, 0, 175) -- ขยายขนาดลงมานิดนึงเพื่อรองรับ 3 ปุ่ม
+frame.Position = UDim2.new(0, 20, 0.4, 0)
+frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+frame.Parent = gui
+
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 25)
+top.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+top.Parent = frame
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, 0, 1, -25)
+content.Position = UDim2.new(0, 0, 0, 25)
+content.BackgroundTransparency = 1
+content.Parent = frame
+
+-- ตัวแปรสถานะ
+local FlashEnabled = false
+local SpeedEnabled = false
+local DamageEnabled = false
+local shakeConnection = nil
+
+-- พลังที่ 1: สั่นซ้าย-ขวา
+local function setShakeMode(enabled)
+	FlashEnabled = enabled
+	local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not rootPart then return end
+	if enabled then
+		local startTime = time()
+		shakeConnection = RunService.RenderStepped:Connect(function()
+			local offsetX = math.sin((time() - startTime) * 10000) * 0.3
+			rootPart.CFrame = rootPart.CFrame * CFrame.new(offsetX, 0, 0)
+		end)
+	else
+		if shakeConnection then shakeConnection:Disconnect() end
+	end
+end
+
+-- พลังที่ 2: วิ่งเร็ว + สายฟ้า
+local function setSpeedMode(enabled)
+	SpeedEnabled = enabled
+	local char = player.Character
+	local hum = char and char:FindFirstChild("Humanoid")
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	if not hum or not rootPart then return end
+	if enabled then
+		hum.WalkSpeed = 100
+		local trail = Instance.new("Trail", rootPart)
+		local a0 = Instance.new("Attachment", rootPart); a0.Position = Vector3.new(0, -2, 0)
+		local a1 = Instance.new("Attachment", rootPart); a1.Position = Vector3.new(0, 2, 0)
+		trail.Attachment0 = a0; trail.Attachment1 = a1
+		trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 0))
+	else
+		hum.WalkSpeed = 16
+		for _, v in pairs(rootPart:GetChildren()) do if v:IsA("Trail") or v:IsA("Attachment") then v:Destroy() end end
+	end
+end
+
+-- พลังที่ 3: พุ่งชนเสียหาย 500
+local function setDamageMode(enabled)
+	DamageEnabled = enabled
+	local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not rootPart then return end
+	
+	if enabled then
+		rootPart.Touched:Connect(function(hit)
+			if DamageEnabled then
+				local char = hit.Parent
+				local hum = char:FindFirstChild("Humanoid")
+				if hum and char ~= player.Character then
+					hum:TakeDamage(500)
+				end
+			end
+		end)
+	end
+end
+
+-- ระบบสร้างปุ่ม
+local function makeToggle(name, y, callback)
+	local state = false
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 140, 0, 25)
+	btn.Position = UDim2.new(0, 20, 0, y)
+	btn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+	btn.Text = name; btn.TextColor3 = Color3.new(1,1,1); btn.Parent = content
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.BackgroundColor3 = state and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(100, 100, 100)
+		callback(state)
+	end)
+end
+
+-- สร้างปุ่ม 3 ช่อง
+makeToggle("1: Shake Mode", 10, setShakeMode)
+makeToggle("2: Flash Speed", 45, setSpeedMode)
+makeToggle("3: Damage Aura", 80, setDamageMode)
+
+-- ระบบลาก (เช่นเดิม)
+local dragging, dragStart, startPos
+top.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true; dragStart = input.Position; startPos = frame.Position end
+end)
+UIS.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+UIS.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
